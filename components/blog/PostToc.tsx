@@ -35,11 +35,40 @@ function groupHeadings(headings: BlogHeading[]): HeadingGroup[] {
 }
 
 function formatPercent(progress: number) {
-  return String(Math.round(progress * 100)).padStart(2, "0");
+  if (progress >= 1) return "100";
+  return String(Math.min(99, Math.floor(progress * 100))).padStart(2, "0");
+}
+
+function filledCells(progress: number) {
+  if (progress >= 1) return BAR_CELLS;
+  return Math.min(BAR_CELLS - 1, Math.floor(progress * BAR_CELLS));
 }
 
 function readingLabel(minutes: number) {
   return minutes === 1 ? "1 min de leitura" : `${minutes} min de leitura`;
+}
+
+/** 100% só no fim do texto ou quando a página não rola mais. */
+function readingProgress(article: HTMLElement, offset: number) {
+  const rect = article.getBoundingClientRect();
+  const articleTop = rect.top + window.scrollY;
+  const articleBottom = rect.bottom + window.scrollY;
+  const maxScroll = Math.max(
+    0,
+    document.documentElement.scrollHeight - window.innerHeight,
+  );
+  const readPosition = window.scrollY + offset;
+  const remaining =
+    document.documentElement.scrollHeight -
+    (window.scrollY + window.innerHeight);
+  const reachedEnd =
+    maxScroll <= 0 || remaining <= 8 || readPosition >= articleBottom - 2;
+
+  if (reachedEnd) return 1;
+
+  const range = articleBottom - articleTop;
+  if (range <= 0) return 1;
+  return clamp((readPosition - articleTop) / range, 0, 0.999);
 }
 
 export function PostToc({ title, headings, readingMinutes }: PostTocProps) {
@@ -57,14 +86,12 @@ export function PostToc({ title, headings, readingMinutes }: PostTocProps) {
       .filter((el): el is HTMLElement => Boolean(el));
 
     const update = () => {
+      const offset = Math.round(window.innerHeight * 0.32);
+
       if (article) {
-        const articleBottom =
-          article.getBoundingClientRect().bottom + window.scrollY;
-        const maxScroll = Math.max(1, articleBottom - window.innerHeight);
-        setProgress(clamp(window.scrollY / maxScroll, 0, 1));
+        setProgress(readingProgress(article, offset));
       }
 
-      const offset = Math.round(window.innerHeight * 0.32);
       let current = headingEls[0]?.id ?? "";
       for (const el of headingEls) {
         if (el.getBoundingClientRect().top <= offset) current = el.id;
@@ -103,7 +130,7 @@ export function PostToc({ title, headings, readingMinutes }: PostTocProps) {
   const activeHeading =
     headings.find((heading) => heading.id === activeId) ?? activeGroup?.heading;
   const percent = formatPercent(progress);
-  const filled = Math.round(progress * BAR_CELLS);
+  const filled = filledCells(progress);
   const minutesLabel = readingLabel(readingMinutes);
   const hasToc = groups.length > 0;
 
@@ -168,7 +195,7 @@ export function PostToc({ title, headings, readingMinutes }: PostTocProps) {
       aria-label="Progresso da leitura"
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(progress * 100)}
+      aria-valuenow={Number(percent)}
     >
       <span className="post-rail-meter-fill" aria-hidden>
         {"▓".repeat(filled)}
