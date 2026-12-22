@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MdxContent } from "@/components/blog/MdxContent";
-import { PostToc } from "@/components/blog/PostToc";
+import { PostArticle } from "@/components/blog/PostArticle";
 import { Section } from "@/components/Section";
-import {
-  formatPostDate,
-  getPostBySlug,
-  getPostSlugs,
-  type BlogPost,
-} from "@/lib/blog";
+import { getPostBySlug, getPostSlugs, type BlogPost } from "@/lib/blog";
 import { siteConfig } from "@/lib/site";
 
 type PageProps = {
@@ -131,7 +124,6 @@ export default async function BlogPostPage({ params }: PageProps) {
   if (!post) notFound();
 
   const jsonLd = buildJsonLd(post);
-  const headline = post.headline ?? post.title;
 
   return (
     <>
@@ -140,36 +132,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <Section className="!py-16 sm:!py-20 md:!py-28">
-        <article>
-          <header className="max-w-2xl">
-            <p className="font-[family-name:var(--font-mono)] text-[0.75rem] text-[var(--color-ink-muted)]">
-              <Link
-                href="/blog"
-                className="transition-colors hover:text-[var(--color-accent)]"
-              >
-                Blog
-              </Link>
-              <span aria-hidden className="mx-2">
-                /
-              </span>
-              <time dateTime={post.publishedAt}>
-                {formatPostDate(post.publishedAt)}
-              </time>
-            </p>
-            <h1 className="mt-4 font-[family-name:var(--font-display)] font-bold tracking-[-0.02em]">
-              {headline}
-            </h1>
-            <p className="mt-4 text-base text-[var(--color-ink-muted)] sm:text-lg">
-              {post.description}
-            </p>
-          </header>
-
-          <PostToc headings={post.headings} />
-
-          <div className="prose-post mt-2">
-            <MdxContent source={post.content} />
-          </div>
-        </article>
+        <PostArticle post={post} />
       </Section>
     </>
   );

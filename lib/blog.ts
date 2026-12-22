@@ -28,6 +28,7 @@ export type BlogPostMeta = BlogFrontmatter & {
 export type BlogPost = BlogPostMeta & {
   content: string;
   headings: BlogHeading[];
+  readingMinutes: number;
 };
 
 export type BlogHeading = {
@@ -79,6 +80,17 @@ export function extractHeadings(content: string): BlogHeading[] {
   return headings;
 }
 
+export function estimateReadingMinutes(content: string): number {
+  const text = content
+    .replace(/<[^>]+>/g, " ")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/[#>*_`~\-[\]()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const words = text ? text.split(" ").length : 0;
+  return Math.max(1, Math.ceil(words / 200));
+}
+
 function parsePostFile(filename: string): BlogPost {
   const slug = filename.replace(/\.mdx$/, "");
   const raw = fs.readFileSync(path.join(BLOG_DIR, filename), "utf8");
@@ -97,6 +109,7 @@ function parsePostFile(filename: string): BlogPost {
     faq: frontmatter.faq,
     content,
     headings: extractHeadings(content),
+    readingMinutes: estimateReadingMinutes(content),
   };
 }
 
