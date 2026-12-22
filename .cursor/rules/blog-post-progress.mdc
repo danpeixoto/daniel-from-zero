@@ -1,0 +1,42 @@
+---
+description: Regras da barra de progresso e do sumário dos posts do blog
+globs: content/blog/**,components/blog/**,app/blog/**,app/globals.css
+alwaysApply: false
+---
+
+# Posts do blog: barra de progresso e sumário
+
+Todo post novo em `content/blog/*.mdx` entra sozinho em `PostArticle`. Não copie a barra nem o sumário para o MDX. Não recrie o layout por post.
+
+## O que quebrou antes
+
+1. **100% cedo demais.** A fórmula usava o fundo da viewport. A barra enchia quando o fim do artigo ainda estava abaixo da tela.
+2. **Barra parecia cheia sem estar.** 28 células `▓`/`░` + `94%` não cabiam no rail. `overflow: hidden` cortava o resto vazio e o percentual.
+3. **Sumário na seção errada no fim.** A seção ativa era o último heading que cruzava 32% da viewport. No fim da página, os últimos headings nunca sobem até essa linha, porque não há mais scroll. A barra ia a 100% e o sumário ficava numa pergunta anterior do FAQ.
+
+## Progresso
+
+- `100%` só quando o fundo de `[data-post-body]` já entrou na viewport: `rect.bottom <= innerHeight + 1`.
+- Antes disso, o máximo é `99%`. Nunca use `scrollY / (scrollHeight - innerHeight)` nem um limiar frouxo tipo `remaining <= 8`.
+- A barra é o medidor do claude.dev: 28 células, preenchido `▓`, vazio `░`, percentual ao lado. Sem outline CSS, sem barra contínua.
+- O rail precisa caber as 28 células e o `%` no desktop. Meça `scrollWidth === clientWidth`. Células vazias e o percentual têm que continuar visíveis perto do fim.
+- Antes de 100%, deixe pelo menos uma célula `░` visível.
+
+## Sumário
+
+- Headings do TOC vêm de `##` e `###` no MDX, via `extractHeadings`. Os `id` do DOM têm que ser os mesmos.
+- Não repita o mesmo texto de heading: o MDX gera o slug sem sufixo, e o extrator acrescenta `-2`.
+- Seções curtas no fim (FAQ) são o caso crítico. Com o fim do artigo visível, a seção ativa é o último heading que já entrou na viewport.
+- Clique no sumário ou URL com `#id` marca esse heading, mesmo que a página não consiga rolá-lo até a linha de 32%.
+- No meio do texto, continue usando a linha de ~32% da viewport.
+
+## Como verificar um post
+
+Abra o post no desktop e no mobile e confira:
+
+1. Topo: barra vazia, `00%` ou `0%`.
+2. Meio: percentual abaixo de 100, células `░` visíveis, sumário na seção da linha de leitura.
+3. Checklist/FAQ ainda com texto abaixo: **não** pode estar em 100%.
+4. Fim, com o último parágrafo na tela: `100%` e a **última** seção marcada.
+5. Clique num item final do sumário: esse item fica ativo.
+6. Rail sem corte: o medidor inteiro e o `%` aparecem.

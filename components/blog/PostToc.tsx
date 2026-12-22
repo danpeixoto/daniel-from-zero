@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { BlogHeading } from "@/lib/blog";
 
 const BAR_CELLS = 28;
@@ -41,34 +41,61 @@ function formatPercent(progress: number) {
 
 function filledCells(progress: number) {
   if (progress >= 1) return BAR_CELLS;
-  return Math.min(BAR_CELLS - 1, Math.floor(progress * BAR_CELLS));
+  return Math.min(BAR_CELLS - 1, Math.round(progress * BAR_CELLS));
 }
 
 function readingLabel(minutes: number) {
   return minutes === 1 ? "1 min de leitura" : `${minutes} min de leitura`;
 }
 
-/** 100% só no fim do texto ou quando a página não rola mais. */
+function articleEndVisible(article: HTMLElement) {
+  return article.getBoundingClientRect().bottom <= window.innerHeight + 1;
+}
+
+/** 100% só quando o fim do texto já entrou na tela. */
 function readingProgress(article: HTMLElement, offset: number) {
+  if (articleEndVisible(article)) return 1;
+
   const rect = article.getBoundingClientRect();
   const articleTop = rect.top + window.scrollY;
   const articleBottom = rect.bottom + window.scrollY;
-  const maxScroll = Math.max(
-    0,
-    document.documentElement.scrollHeight - window.innerHeight,
-  );
-  const readPosition = window.scrollY + offset;
-  const remaining =
-    document.documentElement.scrollHeight -
-    (window.scrollY + window.innerHeight);
-  const reachedEnd =
-    maxScroll <= 0 || remaining <= 8 || readPosition >= articleBottom - 2;
-
-  if (reachedEnd) return 1;
-
   const range = articleBottom - articleTop;
-  if (range <= 0) return 1;
-  return clamp((readPosition - articleTop) / range, 0, 0.999);
+  if (range <= 0) return 0;
+
+  const readPosition = window.scrollY + offset;
+  return clamp((readPosition - articleTop) / range, 0, 0.99);
+}
+
+function headingFromHash(headingEls: HTMLElement[]) {
+  const id = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+  return headingEls.find((el) => el.id === id) ?? null;
+}
+
+function activeHeadingId(
+  headingEls: HTMLElement[],
+  offset: number,
+  article: HTMLElement | null,
+  honorHash: boolean,
+) {
+  if (headingEls.length === 0) return "";
+
+  if (honorHash) {
+    const hashed = headingFromHash(headingEls);
+    if (hashed) {
+      const rect = hashed.getBoundingClientRect();
+      if (rect.top < window.innerHeight && rect.bottom > 0) return hashed.id;
+    }
+  }
+
+  // No fim, as últimas seções não cruzam a linha de leitura.
+  const line =
+    article && articleEndVisible(article) ? window.innerHeight : offset;
+
+  let current = headingEls[0].id;
+  for (const el of headingEls) {
+    if (el.getBoundingClientRect().top <= line) current = el.id;
+  }
+  return current;
 }
 
 export function PostToc({ title, headings, readingMinutes }: PostTocProps) {
@@ -77,6 +104,7 @@ export function PostToc({ title, headings, readingMinutes }: PostTocProps) {
   const [activeId, setActiveId] = useState(headings[0]?.id ?? "");
   const [titlePinned, setTitlePinned] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const honorHash = useRef(false);
 
   useEffect(() => {
     const article = document.querySelector<HTMLElement>("[data-post-body]");
@@ -92,23 +120,62 @@ export function PostToc({ title, headings, readingMinutes }: PostTocProps) {
         setProgress(readingProgress(article, offset));
       }
 
-      let current = headingEls[0]?.id ?? "";
-      for (const el of headingEls) {
-        if (el.getBoundingClientRect().top <= offset) current = el.id;
-      }
-      setActiveId(current);
+      setActiveId(
+        activeHeadingId(headingEls, offset, article, honorHash.current),
+      );
 
       if (titleEl) {
         setTitlePinned(titleEl.getBoundingClientRect().bottom < 72);
       }
     };
 
+    const onHashChange = () => {
+      honorHash.current = true;
+      update();
+    };
+
+    const releaseHash = () => {
+      honorHash.current = false;
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp" ||
+        event.key === "PageDown" ||
+        event.key === "PageUp" ||
+        event.key === "Home" ||
+        event.key === "End" ||
+        event.key === " "
+      ) {
+        honorHash.current = false;
+      }
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(".post-rail a, .heading-anchor")) return;
+      honorHash.current = false;
+    };
+
+    if (window.location.hash) honorHash.current = true;
     update();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("wheel", releaseHash, { passive: true });
+    window.addEventListener("touchmove", releaseHash, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("wheel", releaseHash);
+      window.removeEventListener("touchmove", releaseHash);
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, [headings]);
 

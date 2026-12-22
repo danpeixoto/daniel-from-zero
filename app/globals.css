@@ -335,11 +335,10 @@ a {
 }
 
 .post-rail-meter {
-  display: flex;
-  align-items: baseline;
+  display: block;
   margin-top: 1.25rem;
-  overflow: hidden;
-  color: color-mix(in srgb, var(--color-ink-muted) 55%, var(--color-bg));
+  overflow: visible;
+  color: color-mix(in srgb, var(--color-ink-muted) 70%, var(--color-bg));
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -379,7 +378,7 @@ a {
 @media (min-width: 1024px) {
   .post-article {
     display: grid;
-    grid-template-columns: minmax(240px, 20rem) minmax(0, 42rem);
+    grid-template-columns: 26rem minmax(0, 42rem);
     column-gap: 3rem;
     align-items: start;
   }
